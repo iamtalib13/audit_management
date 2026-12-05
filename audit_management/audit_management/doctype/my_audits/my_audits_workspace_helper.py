@@ -96,7 +96,7 @@ def get_audit_level_for_user():
         return {"flag": "LevelUser", "matches": results}
 
     user_roles = frappe.get_roles(user)
-    audit_roles = {"Audit Manager", "Audit Member", "System Manager", "Administrator"}
+    audit_roles = {"Audit Manager", "Zonal Audit Manager", "Regional Audit Manager", "Audit Member", "System Manager", "Administrator"}
 
     if audit_roles.intersection(user_roles):
         return {"flag": "AuditUser"}
