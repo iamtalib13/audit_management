@@ -626,7 +626,7 @@
    "fieldname": "audit_attach_box",
    "fieldtype": "Attach",
    "label": "Audit Attachment",
-   "read_only_depends_on": "eval:!frappe.user.has_role(\"Audit Manager\") && !frappe.user.has_role(\"Audit Member\")"
+   "read_only_depends_on": "eval:!frappe.user.has_role(\"Audit Manager\") && !frappe.user.has_role(\"Zonal Audit Manager\") && !frappe.user.has_role(\"Regional Audit Manager\") && !frappe.user.has_role(\"Audit Member\")"
   },
   {
    "depends_on": "eval:frappe.session.user==doc.bm_user_id && (doc.bm_user_status===\"Pending\" || doc.bm_user_status===\"Responded\" || doc.bm_user_status===\"No Response\") || (frappe.session.user!==doc.bm_user_id && doc.bm_attach_box != null )",
@@ -1252,13 +1252,13 @@
    "options": "\nNo\nYes"
   },
   {
-   "depends_on": "eval:frappe.user.has_role(\"Audit Member\") || frappe.user.has_role(\"Audit Manager\")",
+   "depends_on": "eval:frappe.user.has_role(\"Audit Member\") || frappe.user.has_role(\"Audit Manager\") || frappe.user.has_role(\"Zonal Audit Manager\") || frappe.user.has_role(\"Regional Audit Manager\")",
    "fieldname": "audit_items_section",
    "fieldtype": "Section Break",
    "label": "Audit Items"
   },
   {
-   "depends_on": "eval:frappe.user.has_role(\"Audit Member\") || frappe.user.has_role(\"Audit Manager\")",
+   "depends_on": "eval:frappe.user.has_role(\"Audit Member\") || frappe.user.has_role(\"Audit Manager\") || frappe.user.has_role(\"Zonal Audit Manager\") || frappe.user.has_role(\"Regional Audit Manager\")",
    "fieldname": "audit_stages",
    "fieldtype": "Table",
    "label": "Audit Stages",
@@ -1386,6 +1386,32 @@
    "read": 1,
    "report": 1,
    "role": "Audit Manager",
+   "select": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Zonal Audit Manager",
+   "select": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Regional Audit Manager",
    "select": 1,
    "share": 1,
    "write": 1

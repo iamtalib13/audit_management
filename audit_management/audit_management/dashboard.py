@@ -14,6 +14,7 @@ def get_dashboard_stats(pending_start=0, recent_start=0, status=None, risk=None,
     # Role flags
     is_admin = "Administrator" in roles or "System Manager" in roles
     is_manager = "Audit Manager" in roles
+    is_partial_manager = bool({"Zonal Audit Manager", "Regional Audit Manager"}.intersection(roles))
     is_member = "Audit Member" in roles
 
     # Handle multiple statuses
@@ -60,6 +61,10 @@ def get_dashboard_stats(pending_start=0, recent_start=0, status=None, risk=None,
         elif is_manager:
             if allowed_divisions: base_filters["emp_division"] = ["in", allowed_divisions]
             else: base_filters["emp_division"] = "None"
+        elif is_partial_manager:
+            from audit_management.audit_management.doctype.my_audits.my_audits import get_user_allowed_audit_levels
+            allowed_levels = get_user_allowed_audit_levels(user)
+            base_filters["emp_branch"] = ["in", allowed_levels or ["None"]]
         elif is_member:
             base_filters["owner"] = user
         else:

@@ -7,7 +7,7 @@ from frappe import _
 
 def execute(filters=None):
 	# Role-based restriction: Only Audit Team and System Manager / Admin can view
-	allowed_roles = {"Audit Manager", "Audit Member", "System Manager", "Administrator"}
+	allowed_roles = {"Audit Manager", "Zonal Audit Manager", "Regional Audit Manager", "Audit Member", "System Manager", "Administrator"}
 	user_roles = set(frappe.get_roles(frappe.session.user))
 	if not user_roles.intersection(allowed_roles) and frappe.session.user != "Administrator":
 		frappe.msgprint(_("You are not authorized to view this report."), alert=True)
@@ -133,6 +133,21 @@ def get_data(filters):
 	if filters.get("zone"):
 		conditions.append("emp.custom_zone = %(zone)s")
 		values["zone"] = filters.get("zone")
+
+	user = frappe.session.user
+	user_roles = set(frappe.get_roles(user))
+	if not ({"Administrator", "System Manager", "Audit Manager"}.intersection(user_roles) or user == "Administrator"):
+		from audit_management.audit_management.doctype.my_audits.my_audits import get_user_allowed_sol_ids
+
+		allowed_sol_ids = get_user_allowed_sol_ids(user)
+		if allowed_sol_ids:
+			sol_list = ", ".join([frappe.db.escape(str(s)) for s in allowed_sol_ids])
+			conditions.append(
+				f"ma.emp_branch IN (SELECT name FROM `tabAudit Level` WHERE sahayog_branch IN ({sol_list}))"
+			)
+		else:
+			conditions.append("ma.owner = %(current_user)s")
+			values["current_user"] = user
 
 	where_clause = " AND ".join(conditions)
 	if where_clause:

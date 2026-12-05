@@ -30,6 +30,35 @@ def update_audit_aging(doc):
     
     doc.aging = get_working_days(start_date, end_date)
     
+def is_all_division_user(user=None, settings=None):
+    """Return True if user (or linked Employee ID) is listed in All Division Access Users."""
+    if not user:
+        user = frappe.session.user
+
+    if settings is None:
+        settings = frappe.get_single("Audit Management Settings")
+
+    all_div_raw = getattr(settings, "all_division_users", "") or ""
+    if not all_div_raw.strip():
+        return False
+
+    configured_tokens = {
+        t.strip().lower() for t in all_div_raw.replace("\n", ",").split(",") if t.strip()
+    }
+    emp_id = frappe.db.get_value("Employee", {"user_id": user}, "name")
+    user_tokens = {user.lower()}
+    if emp_id:
+        user_tokens.add(str(emp_id).lower())
+
+    return bool(configured_tokens.intersection(user_tokens))
+
+
+@frappe.whitelist()
+def check_all_division_access():
+    """Return whether current session user has all-division audit creation access."""
+    return is_all_division_user(frappe.session.user)
+
+
 def get_user_allowed_divisions(user=None):
     """
     Fetch all divisions user can access.
@@ -42,6 +71,13 @@ def get_user_allowed_divisions(user=None):
     if not user:
         user = frappe.session.user
 
+    settings = frappe.get_single("Audit Management Settings")
+
+    if is_all_division_user(user, settings=settings):
+        all_divs = frappe.get_all("Division", pluck="name", ignore_permissions=True)
+        if all_divs:
+            return [d for d in all_divs if d]
+
     # Get employee division
     user_div = frappe.db.get_value(
         "Employee",
@@ -53,8 +89,6 @@ def get_user_allowed_divisions(user=None):
         return []
 
     allowed_divisions = {user_div}
-
-    settings = frappe.get_single("Audit Management Settings")
 
     if not getattr(settings, "division_permissions", None):
         return [d for d in allowed_divisions if d]

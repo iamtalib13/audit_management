@@ -13,6 +13,7 @@
     "response_cc_emails",
     "division_permissions_section",
     "division_permissions",
+    "all_division_users",
     "dgp_settings_sb",
     "enable_dgp_module",
     "dgp_email_template",
@@ -33,6 +34,12 @@
       "fieldtype": "Table",
       "label": "Division Permissions",
       "options": "Audit Division Control"
+    },
+    {
+      "fieldname": "all_division_users",
+      "fieldtype": "Small Text",
+      "label": "All Division Access Users",
+      "description": "Comma-separated User IDs or Employee IDs allowed to access and raise audits for all divisions (e.g. 1361@sahayog.com or 1361)."
     },
     {
       "fieldname": "system_settings_sb",
