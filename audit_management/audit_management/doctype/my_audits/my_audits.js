@@ -125,8 +125,11 @@ frappe.ui.form.on("My Audits", {
       }, 500);
     }
 
-    // Filter branch (Audit Level) based on the current user's division
+    // Filter branch (Audit Level) based on selected division
     frm.set_query("emp_branch", function () {
+      if (!frm.doc.emp_division) {
+        return {};
+      }
       return {
         filters: {
           division: frm.doc.emp_division,
@@ -135,6 +138,15 @@ frappe.ui.form.on("My Audits", {
     });
 
     if (frm.is_new()) {
+      frappe.call({
+        method: "audit_management.audit_management.utils.check_all_division_access",
+        callback: (r) => {
+          if (r.message) {
+            frm.set_df_property("emp_division", "read_only", 0);
+          }
+        },
+      });
+
       // Fetch current user employee details for UI immediate display
       frappe.db.get_value(
         "Employee",
@@ -157,7 +169,9 @@ frappe.ui.form.on("My Audits", {
               employee.designation,
             );
             frm.set_value("query_generated_by_branch", employee.branch);
-            frm.set_value("emp_division", employee.custom_division);
+            if (!frm.doc.emp_division) {
+              frm.set_value("emp_division", employee.custom_division);
+            }
           }
         },
       );
@@ -2908,6 +2922,14 @@ frappe.ui.form.on("My Audits", {
         }
       },
     });
+  },
+
+  emp_division: function (frm) {
+    if (frm.is_new() && frm.doc.emp_branch) {
+      frm.set_value("emp_branch", "");
+    }
+    update_checklist_visibility(frm);
+    update_audit_details_visibility(frm);
   },
 
   query_type: function (frm) {
