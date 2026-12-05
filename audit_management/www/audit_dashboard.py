@@ -5,6 +5,8 @@ from frappe.utils import now_datetime, getdate, add_days
 
 AUDIT_OVERVIEW_ROLES = {
 	"Audit Manager",
+	"Zonal Audit Manager",
+	"Regional Audit Manager",
 	"Audit Member",
 	"System Manager",
 	"Administrator",
@@ -12,6 +14,8 @@ AUDIT_OVERVIEW_ROLES = {
 
 AUDIT_CREATE_ROLES = {
 	"Audit Manager",
+	"Zonal Audit Manager",
+	"Regional Audit Manager",
 	"Audit Member",
 	"System Manager",
 	"Administrator",
@@ -291,6 +295,19 @@ def _get_dashboard_filters():
 		return {"owner": ""}
 
 	user_roles = set(frappe.get_roles(user))
+	full_access_roles = {"Administrator", "System Manager", "Audit Manager"}
+	if full_access_roles.intersection(user_roles):
+		return {}
+
+	partial_roles = {"Zonal Audit Manager", "Regional Audit Manager"}
+	if partial_roles.intersection(user_roles):
+		from audit_management.audit_management.doctype.my_audits.my_audits import (
+			get_user_allowed_audit_levels,
+		)
+
+		allowed_levels = get_user_allowed_audit_levels(user)
+		return {"emp_branch": ["in", allowed_levels or ["None"]]}
+
 	if AUDIT_OVERVIEW_ROLES.intersection(user_roles):
 		return {}
 
