@@ -5,7 +5,12 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 from frappe.utils import now, time_diff_in_seconds, time_diff_in_hours, getdate, nowdate, format_datetime
-from audit_management.audit_management.utils import get_working_days, update_audit_aging, get_user_allowed_divisions
+from audit_management.audit_management.utils import (
+    get_working_days,
+    update_audit_aging,
+    get_user_allowed_divisions,
+    is_all_division_user,
+)
 
 
 class MyAudits(Document):
@@ -72,8 +77,15 @@ class MyAudits(Document):
         self.query_generated_by_branch = employee.branch
         self.query_generated_by_mail = employee.company_email
 
-        # 4. Set emp_division on the document from the Employee's custom_division
-        self.emp_division = employee.custom_division
+        # 4. Set emp_division from Employee unless user has All Division access
+        if is_all_division_user(logged_in_user):
+            if not self.emp_division:
+                if self.emp_branch and frappe.db.exists("Audit Level", self.emp_branch):
+                    self.emp_division = frappe.db.get_value("Audit Level", self.emp_branch, "division")
+                if not self.emp_division:
+                    self.emp_division = employee.custom_division
+        else:
+            self.emp_division = employee.custom_division
 
         if not self.emp_division:
             frappe.throw(
