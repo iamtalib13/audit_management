@@ -1,7 +1,7 @@
 import frappe
 
 def execute():
-	for role in ["Audit Manager", "Audit Member"]:
+	for role in ["Audit Manager", "Audit Member", "Zonal Audit Manager", "Regional Audit Manager"]:
 		if not frappe.db.exists("Role", role):
 			frappe.get_doc({
 				"doctype": "Role",
