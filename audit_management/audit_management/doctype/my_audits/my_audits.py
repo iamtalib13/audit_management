@@ -366,7 +366,7 @@ class MyAudits(Document):
             return
 
         user_roles = frappe.get_roles(frappe.session.user)
-        is_audit_team = "Audit Manager" in user_roles or "Audit Member" in user_roles
+        is_audit_team = bool({"Audit Manager", "Audit Member", "Zonal Audit Manager", "Regional Audit Manager"}.intersection(user_roles))
         if is_audit_team:
             return
 
@@ -961,17 +961,22 @@ def send_daily_reminders():
 #     return doc_division in allowed_divisions
 
 
+ZONAL_AUDIT_ROLE = "Zonal Audit Manager"
+REGIONAL_AUDIT_ROLE = "Regional Audit Manager"
+PARTIAL_AUDIT_MANAGER_ROLES = {ZONAL_AUDIT_ROLE, REGIONAL_AUDIT_ROLE}
+
+
 def get_user_allowed_sol_ids(user):
-    """Fetches allowed SOL IDs from 'Report Preference' for a given user."""
-    # First, try to get the record name. Report Preference uses field:user for naming.
-    # We also check if it's enabled.
+    """Fetches allowed Sahayog Branch (SOL ID) names from 'Report Preference' for a user.
+
+    Resolves explicit SOL IDs, plus Sahayog Branches matching Report Preference
+    Zones (for Zonal Audit Manager) and Regions (for Regional Audit Manager).
+    """
     pref_name = frappe.db.get_value("Report Preference", {"user": user, "enabled": 1}, "name")
-    
+
     if not pref_name:
-        # Fallback: check if a record exists with the user's ID as name directly
         if frappe.db.exists("Report Preference", user):
             pref_name = user
-            # Still check if enabled
             if not frappe.db.get_value("Report Preference", pref_name, "enabled"):
                 return []
         else:
@@ -979,21 +984,53 @@ def get_user_allowed_sol_ids(user):
 
     try:
         doc = frappe.get_doc("Report Preference", pref_name)
-        sol_ids = []
-        
-        # The child table for SOL IDs is stored in the field 'sol_id'
-        if doc.get("sol_id"):
-            for row in doc.sol_id:
-                # In Table MultiSelect, the value is usually in a field named after the target DocType or parent field
-                # We check common variations: 'sol_id' (parent field) or 'sahayog_branch' (DocType name)
-                # Or 'sol_items' if it follows child doctype name convention
-                val = row.get("sol_id") or row.get("sahayog_branch") or row.get("sol_items")
-                if val:
-                    sol_ids.append(str(val))
-                    
-        return list(set(sol_ids))
+        sol_ids = set()
+
+        for row in (doc.get("sol_id") or []):
+            val = row.get("sol_id") or row.get("sahayog_branch") or row.get("sol_items")
+            if val:
+                sol_ids.add(str(val))
+
+        roles = set(frappe.get_roles(user))
+        branch_filters = []
+
+        if ZONAL_AUDIT_ROLE in roles:
+            zones = [row.get("zone") for row in (doc.get("zone") or []) if row.get("zone")]
+            if zones:
+                branch_filters.append({"zone": ["in", zones]})
+
+        if REGIONAL_AUDIT_ROLE in roles:
+            regions = [row.get("region") for row in (doc.get("region") or []) if row.get("region")]
+            if regions:
+                branch_filters.append({"region": ["in", regions]})
+
+        for filters in branch_filters:
+            matched_branches = frappe.get_all(
+                "Sahayog Branch",
+                filters=filters,
+                pluck="name",
+                ignore_permissions=True,
+            )
+            for branch_name in matched_branches:
+                if branch_name:
+                    sol_ids.add(str(branch_name))
+
+        return list(sol_ids)
     except Exception:
         return []
+
+
+def get_user_allowed_audit_levels(user):
+    """Return Audit Level names linked to the user's allowed Sahayog Branches."""
+    allowed_sol_ids = get_user_allowed_sol_ids(user)
+    if not allowed_sol_ids:
+        return []
+    return frappe.get_all(
+        "Audit Level",
+        filters={"sahayog_branch": ["in", [str(s) for s in allowed_sol_ids]]},
+        pluck="name",
+        ignore_permissions=True,
+    )
 
 def has_permission(doc, ptype, user=None):
     if not user:
@@ -1008,9 +1045,14 @@ def has_permission(doc, ptype, user=None):
 
     # Handle DocType level permission check (when doc is a string)
     if isinstance(doc, str):
-        # Allow report and read access at doctype level for Audit Members and Employees
+        # Allow report and read access at doctype level for Audit Members, Partial Managers, and Employees
         if ptype in ["read", "report"]:
-            return "Audit Member" in roles or "Employee" in roles or bool(get_user_allowed_sol_ids(user))
+            return (
+                "Audit Member" in roles
+                or "Employee" in roles
+                or bool(PARTIAL_AUDIT_MANAGER_ROLES.intersection(roles))
+                or bool(get_user_allowed_sol_ids(user))
+            )
         return True
     
     # 3. Draft Isolation: Only Creator/Manager
