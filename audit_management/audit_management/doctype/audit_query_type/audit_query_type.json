@@ -76,6 +76,16 @@
    "read": 1,
    "role": "Audit Member",
    "write": 1
+  },
+  {
+   "read": 1,
+   "select": 1,
+   "role": "Zonal Audit Manager"
+  },
+  {
+   "read": 1,
+   "select": 1,
+   "role": "Regional Audit Manager"
   }
  ],
  "quick_entry": 1,
