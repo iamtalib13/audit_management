@@ -166,6 +166,8 @@ frappe.ui.form.on("My Audits", {
     // 1. Check if user has permission to edit the tracker
     let can_edit =
       frappe.user_roles.includes("Audit Manager") ||
+      frappe.user_roles.includes("Zonal Audit Manager") ||
+      frappe.user_roles.includes("Regional Audit Manager") ||
       frappe.user_roles.includes("Audit Member");
 
     // 2. Render the Interactive Tracker
@@ -558,6 +560,8 @@ frappe.ui.form.on("My Audits", {
     // ✅ ADD THIS HERE (Ensure it loads the new interactive one)
     let can_edit =
       frappe.user_roles.includes("Audit Manager") ||
+      frappe.user_roles.includes("Zonal Audit Manager") ||
+      frappe.user_roles.includes("Regional Audit Manager") ||
       frappe.user_roles.includes("Audit Member");
     
     console.log("-> Calling render_interactive_tracker. can_edit:", can_edit);
@@ -702,6 +706,8 @@ frappe.ui.form.on("My Audits", {
 
       const is_audit_team =
         frappe.user.has_role("Audit Manager") ||
+        frappe.user.has_role("Zonal Audit Manager") ||
+        frappe.user.has_role("Regional Audit Manager") ||
         frappe.user.has_role("Audit Member");
 
       if (is_audit_team) {
@@ -1486,6 +1492,8 @@ frappe.ui.form.on("My Audits", {
 
     const is_audit_team =
       frappe.user.has_role("Audit Manager") ||
+      frappe.user.has_role("Zonal Audit Manager") ||
+      frappe.user.has_role("Regional Audit Manager") ||
       frappe.user.has_role("Audit Member") ||
       frappe.user.has_role("System Manager") ||
       frappe.session.user === "Administrator";
@@ -1965,6 +1973,8 @@ frappe.ui.form.on("My Audits", {
   handle_read_only_new: function (frm) {
     const is_audit_team =
       frappe.user.has_role("Audit Manager") ||
+      frappe.user.has_role("Zonal Audit Manager") ||
+      frappe.user.has_role("Regional Audit Manager") ||
       frappe.user.has_role("Audit Member") ||
       frappe.user.has_role("System Manager") ||
       frappe.session.user === "Administrator";
@@ -2298,6 +2308,8 @@ frappe.ui.form.on("My Audits", {
   check_field_read_only: function (frm) {
     if (
       frappe.user.has_role("Audit Manager") ||
+      frappe.user.has_role("Zonal Audit Manager") ||
+      frappe.user.has_role("Regional Audit Manager") ||
       frappe.user.has_role("Audit Member")
     ) {
       // No restriction
@@ -2838,6 +2850,8 @@ frappe.ui.form.on("My Audits", {
     if (frm.doc.status === "Closed") {
       const is_audit_team =
         frappe.user.has_role("Audit Manager") ||
+        frappe.user.has_role("Zonal Audit Manager") ||
+        frappe.user.has_role("Regional Audit Manager") ||
         frappe.user.has_role("Audit Member");
       if (is_audit_team) {
         frm.add_custom_button(__("Reopen Query"), function () {
@@ -2900,6 +2914,8 @@ frappe.ui.form.on("My Audits", {
     frm.tat_config_loaded = false;
     let can_edit =
       frappe.user_roles.includes("Audit Manager") ||
+      frappe.user_roles.includes("Zonal Audit Manager") ||
+      frappe.user_roles.includes("Regional Audit Manager") ||
       frappe.user_roles.includes("Audit Member");
     render_interactive_tracker(frm, can_edit);
 
@@ -2911,6 +2927,8 @@ frappe.ui.form.on("My Audits", {
 function update_checklist_visibility(frm) {
   let is_audit_team =
     frappe.user_roles.includes("Audit Manager") ||
+    frappe.user_roles.includes("Zonal Audit Manager") ||
+    frappe.user_roles.includes("Regional Audit Manager") ||
     frappe.user_roles.includes("Audit Member") ||
     frappe.user_roles.includes("System Manager");
   let is_audit_compliance = frm.doc.query_type === "Audit Report Compliance";
@@ -2985,6 +3003,8 @@ function update_checklist_visibility(frm) {
 function update_audit_details_visibility(frm) {
   let is_audit_team =
     frappe.user_roles.includes("Audit Manager") ||
+    frappe.user_roles.includes("Zonal Audit Manager") ||
+    frappe.user_roles.includes("Regional Audit Manager") ||
     frappe.user_roles.includes("Audit Member") ||
     frappe.user_roles.includes("System Manager");
 
