@@ -42,6 +42,23 @@ def get_user_allowed_divisions(user=None):
     if not user:
         user = frappe.session.user
 
+    settings = frappe.get_single("Audit Management Settings")
+
+    # User-specific override: users listed in 'All Division Access Users' can access all divisions
+    all_div_raw = getattr(settings, "all_division_users", "") or ""
+    if all_div_raw.strip():
+        configured_tokens = {
+            t.strip().lower() for t in all_div_raw.replace("\n", ",").split(",") if t.strip()
+        }
+        emp_id = frappe.db.get_value("Employee", {"user_id": user}, "name")
+        user_tokens = {user.lower()}
+        if emp_id:
+            user_tokens.add(str(emp_id).lower())
+        if configured_tokens.intersection(user_tokens):
+            all_divs = frappe.get_all("Division", pluck="name", ignore_permissions=True)
+            if all_divs:
+                return [d for d in all_divs if d]
+
     # Get employee division
     user_div = frappe.db.get_value(
         "Employee",
@@ -53,8 +70,6 @@ def get_user_allowed_divisions(user=None):
         return []
 
     allowed_divisions = {user_div}
-
-    settings = frappe.get_single("Audit Management Settings")
 
     if not getattr(settings, "division_permissions", None):
         return [d for d in allowed_divisions if d]
