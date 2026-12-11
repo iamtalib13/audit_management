@@ -148,18 +148,12 @@ frappe.ui.form.on("My Audits", {
       });
 
       // Fetch current user employee details for UI immediate display
-      frappe.db.get_value(
-        "Employee",
-        { user_id: frappe.session.user },
-        [
-          "name",
-          "employee_name",
-          "company_email",
-          "designation",
-          "branch",
-          "custom_division",
-        ],
-        (employee) => {
+      frappe.call({
+        method:
+          "audit_management.audit_management.doctype.my_audits.my_audits.fetch_employee_data",
+        args: { employee_id: frappe.session.user },
+        callback: function (r) {
+          const employee = r.message;
           if (employee) {
             frm.set_value("query_generated_by_empid", employee.name);
             frm.set_value("query_generated_by_name", employee.employee_name);
@@ -169,12 +163,18 @@ frappe.ui.form.on("My Audits", {
               employee.designation,
             );
             frm.set_value("query_generated_by_branch", employee.branch);
+            frm.set_value(
+              "query_generated_by_branch_name",
+              employee.branch_name,
+            );
+            frm.set_value("query_generated_by_zone", employee.zone);
+            frm.set_value("query_generated_by_region", employee.region);
             if (!frm.doc.emp_division) {
               frm.set_value("emp_division", employee.custom_division);
             }
           }
         },
-      );
+      });
     }
 
     // 1. Check if user has permission to edit the tracker
@@ -681,12 +681,16 @@ frappe.ui.form.on("My Audits", {
               callback: function (r) {
                 if (r.message) {
                   const data = r.message;
+                  frm.set_value("query_generated_by_empid", data.name || emp_id);
                   frm.set_value("query_generated_by_name", data.employee_name);
                   frm.set_value(
                     "query_generated_by_designation",
                     data.designation,
                   );
                   frm.set_value("query_generated_by_branch", data.branch);
+                  frm.set_value("query_generated_by_branch_name", data.branch_name);
+                  frm.set_value("query_generated_by_zone", data.zone);
+                  frm.set_value("query_generated_by_region", data.region);
                   frm.set_value("query_generated_by_mail", data.company_email);
                   frm.save();
                 }
@@ -2255,10 +2259,13 @@ frappe.ui.form.on("My Audits", {
       callback: function (r) {
         if (r.message) {
           const data = r.message;
-          frm.set_value("query_generated_by_empid", emp_id);
+          frm.set_value("query_generated_by_empid", data.name || emp_id);
           frm.set_value("query_generated_by_name", data.employee_name);
           frm.set_value("query_generated_by_designation", data.designation);
           frm.set_value("query_generated_by_branch", data.branch);
+          frm.set_value("query_generated_by_branch_name", data.branch_name);
+          frm.set_value("query_generated_by_zone", data.zone);
+          frm.set_value("query_generated_by_region", data.region);
           frm.set_value("query_generated_by_mail", data.company_email);
         }
       },
@@ -2941,10 +2948,13 @@ frappe.ui.form.on("My Audits", {
       callback: function (r) {
         if (r.message) {
           const d = r.message;
-          frm.set_value("query_generated_by_empid", auditor_user_emp_id);
+          frm.set_value("query_generated_by_empid", d.name || auditor_user_emp_id);
           frm.set_value("query_generated_by_name", d.employee_name);
           frm.set_value("query_generated_by_designation", d.designation);
           frm.set_value("query_generated_by_branch", d.branch);
+          frm.set_value("query_generated_by_branch_name", d.branch_name);
+          frm.set_value("query_generated_by_zone", d.zone);
+          frm.set_value("query_generated_by_region", d.region);
           frm.set_value("query_generated_by_mail", d.company_email);
         }
       },
