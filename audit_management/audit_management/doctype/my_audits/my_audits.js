@@ -225,8 +225,16 @@ frappe.ui.form.on("My Audits", {
           frm.trigger("old_system_refresh");
         }
       });
-    // In Draft or New state, always keep Save enabled so user can save checklist progress
-    if (frm.is_new() || frm.doc.status === "Draft") {
+    // In Draft or New state (or for creator/admin after submit when not Closed), keep Save enabled
+    const is_admin_user =
+      frappe.user.has_role("System Manager") ||
+      frappe.session.user === "Administrator";
+    const is_case_creator = frm.doc.owner === frappe.session.user;
+    if (
+      frm.is_new() ||
+      frm.doc.status === "Draft" ||
+      ((is_case_creator || is_admin_user) && frm.doc.status !== "Closed")
+    ) {
       frm.enable_save();
     } else {
       frm.disable_save();
@@ -1995,29 +2003,38 @@ frappe.ui.form.on("My Audits", {
 
     const current_user = frappe.session.user;
 
+    const is_admin =
+      frappe.user.has_role("System Manager") ||
+      current_user === "Administrator";
+    const is_creator = frm.doc.owner === current_user;
+
     const pending_row = (frm.doc.audit_stages || []).find(
       (row) => row.status === "Pending" && row.user_id === current_user,
     );
 
     const is_pending_for_me = !!pending_row;
 
-    // 1. Save Button Logic
-    // if (is_pending_for_me && !is_audit_team) {
-    //   frm.disable_save();
-    // } else if (is_audit_team || frm.doc.status === "Draft") {
-    //   frm.enable_save();
-    // }
-    // 1. Strict Save Button Logic
-    if (!frm.is_new() && frm.doc.status !== "Draft") {
-      frm.disable_save(); // Completely hides the Save button for everyone
+    // 1. Strict Save Button Logic (keep enabled for creator/admin to edit Query Description after submit)
+    if (
+      !frm.is_new() &&
+      frm.doc.status !== "Draft" &&
+      !((is_creator || is_admin) && frm.doc.status !== "Closed")
+    ) {
+      frm.disable_save(); // Hides Save button for all other users
     } else {
-      frm.enable_save(); // Shows it only during New / Draft states
+      frm.enable_save();
     }
 
     // 2. Audit Details Read-Only Logic
+    if (!frm.is_new() && frm.doc.status !== "Draft") {
+      // Only case creator and admin can edit audit_query_box after submit
+      const can_edit_query_box =
+        (is_creator || is_admin) && frm.doc.status !== "Closed";
+      frm.set_df_property("audit_query_box", "read_only", can_edit_query_box ? 0 : 1);
+    }
+
     if (!is_audit_team && frm.doc.status !== "Draft") {
       [
-        "audit_query_box",
         "audit_query_subject_box",
         "emp_branch",
         "risk",
@@ -2320,16 +2337,26 @@ frappe.ui.form.on("My Audits", {
   },
 
   check_field_read_only: function (frm) {
+    const is_admin =
+      frappe.user.has_role("System Manager") ||
+      frappe.session.user === "Administrator";
+    const is_creator = frm.doc.owner === frappe.session.user;
+
+    if (!frm.is_new() && frm.doc.status !== "Draft") {
+      const can_edit_query_box =
+        (is_creator || is_admin) && frm.doc.status !== "Closed";
+      frm.set_df_property("audit_query_box", "read_only", can_edit_query_box ? 0 : 1);
+    }
+
     if (
       frappe.user.has_role("Audit Manager") ||
       frappe.user.has_role("Zonal Audit Manager") ||
       frappe.user.has_role("Regional Audit Manager") ||
       frappe.user.has_role("Audit Member")
     ) {
-      // No restriction
+      // No restriction on remaining fields
     } else {
       if (frm.doc.status !== "Draft") {
-        frm.set_df_property("audit_query_box", "read_only", 1);
         frm.set_df_property("audit_query_subject_box", "read_only", 1);
         frm.set_df_property("emp_branch", "read_only", 1);
         frm.set_df_property("query_type", "read_only", 1);

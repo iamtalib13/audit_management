@@ -34,6 +34,20 @@ class MyAudits(Document):
 
         # Enforce mandatory fields only when sending/dispatching (not during initial branch draft save)
         if self.status != "Draft":
+            # Prevent anyone except case creator or Admin from editing audit_query_box after submission
+            if not self.is_new() and self.has_value_changed("audit_query_box"):
+                old_doc = self.get_doc_before_save()
+                if old_doc and old_doc.status != "Draft":
+                    is_admin = (
+                        frappe.session.user == "Administrator"
+                        or "System Manager" in frappe.get_roles()
+                    )
+                    is_creator = self.owner == frappe.session.user
+                    if not (is_admin or is_creator):
+                        frappe.throw(
+                            _("Only the case creator or Administrator can edit Query Description after submission.")
+                        )
+
             for field in ["query_type", "primary_nature", "department_alignment"]:
                 if not self.get(field):
                     frappe.throw(_("{0} is mandatory to send query").format(self.meta.get_label(field)))
