@@ -72,13 +72,7 @@ class MyAudits(Document):
             
         # 2. Get logged-in user and fetch their Employee record
         logged_in_user = frappe.session.user
-        employee = frappe.db.get_value(
-            "Employee",
-            {"user_id": logged_in_user},
-            ["name", "employee_name", "branch", "company_email",
-                "designation", "custom_division"],
-            as_dict=True
-        )
+        employee = get_employee_generator_details(user_id=logged_in_user)
 
         if not employee:
             frappe.throw(
@@ -89,6 +83,9 @@ class MyAudits(Document):
         self.query_generated_by_name = employee.employee_name
         self.query_generated_by_designation = employee.designation
         self.query_generated_by_branch = employee.branch
+        self.query_generated_by_branch_name = employee.branch_name
+        self.query_generated_by_zone = employee.zone
+        self.query_generated_by_region = employee.region
         self.query_generated_by_mail = employee.company_email
 
         # 4. Set emp_division from Employee unless user has All Division access
@@ -875,14 +872,37 @@ def submit_response(docname, response_text, attachment=None):
 #             doc.save(ignore_permissions=True)
 
 
+def get_employee_generator_details(employee_id=None, user_id=None):
+    """Fetch query generator details from Employee and linked Sahayog Branch."""
+    fields = ["name", "employee_name", "designation",
+              "branch", "company_email", "custom_division",
+              "sol_id", "custom_zone", "custom_region",
+    ]
+    employee = None
+    if employee_id:
+        employee = frappe.db.get_value("Employee", employee_id, fields, as_dict=True)
+    if not employee and (user_id or employee_id):
+        employee = frappe.db.get_value(
+            "Employee", {"user_id": user_id or employee_id}, fields, as_dict=True
+        )
+    if not employee:
+        return None
+
+    sb = {}
+    if employee.get("sol_id") and frappe.db.exists("Sahayog Branch", employee.sol_id):
+        sb = ( frappe.db.get_value("Sahayog Branch", employee.sol_id, ["branch", "zone", "region"], as_dict=True,)
+            or {}
+        )
+
+    employee["branch_name"] = sb.get("branch") or employee.get("branch") or ""
+    employee["zone"] = employee.get("custom_zone") or sb.get("zone") or ""
+    employee["region"] = employee.get("custom_region") or sb.get("region") or ""
+    return employee
+
+
 @frappe.whitelist()
 def fetch_employee_data(employee_id):
-    employee = frappe.db.get_value("Employee", employee_id, [
-                                   "employee_name", "designation", "branch", "company_email"], as_dict=True)
-    if not employee:
-        employee = frappe.db.get_value("Employee", {"user_id": employee_id}, [
-                                       "employee_name", "designation", "branch", "company_email"], as_dict=True)
-
+    employee = get_employee_generator_details(employee_id=employee_id)
     if not employee:
         frappe.throw(_("Employee for {0} not found").format(employee_id))
     return employee
