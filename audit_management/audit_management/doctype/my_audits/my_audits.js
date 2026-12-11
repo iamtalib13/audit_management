@@ -148,18 +148,12 @@ frappe.ui.form.on("My Audits", {
       });
 
       // Fetch current user employee details for UI immediate display
-      frappe.db.get_value(
-        "Employee",
-        { user_id: frappe.session.user },
-        [
-          "name",
-          "employee_name",
-          "company_email",
-          "designation",
-          "branch",
-          "custom_division",
-        ],
-        (employee) => {
+      frappe.call({
+        method:
+          "audit_management.audit_management.doctype.my_audits.my_audits.fetch_employee_data",
+        args: { employee_id: frappe.session.user },
+        callback: function (r) {
+          const employee = r.message;
           if (employee) {
             frm.set_value("query_generated_by_empid", employee.name);
             frm.set_value("query_generated_by_name", employee.employee_name);
@@ -169,12 +163,18 @@ frappe.ui.form.on("My Audits", {
               employee.designation,
             );
             frm.set_value("query_generated_by_branch", employee.branch);
+            frm.set_value(
+              "query_generated_by_branch_name",
+              employee.branch_name,
+            );
+            frm.set_value("query_generated_by_zone", employee.zone);
+            frm.set_value("query_generated_by_region", employee.region);
             if (!frm.doc.emp_division) {
               frm.set_value("emp_division", employee.custom_division);
             }
           }
         },
-      );
+      });
     }
 
     // 1. Check if user has permission to edit the tracker
@@ -225,8 +225,16 @@ frappe.ui.form.on("My Audits", {
           frm.trigger("old_system_refresh");
         }
       });
-    // In Draft or New state, always keep Save enabled so user can save checklist progress
-    if (frm.is_new() || frm.doc.status === "Draft") {
+    // In Draft or New state (or for creator/admin after submit when not Closed), keep Save enabled
+    const is_admin_user =
+      frappe.user.has_role("System Manager") ||
+      frappe.session.user === "Administrator";
+    const is_case_creator = frm.doc.owner === frappe.session.user;
+    if (
+      frm.is_new() ||
+      frm.doc.status === "Draft" ||
+      ((is_case_creator || is_admin_user) && frm.doc.status !== "Closed")
+    ) {
       frm.enable_save();
     } else {
       frm.disable_save();
@@ -673,12 +681,16 @@ frappe.ui.form.on("My Audits", {
               callback: function (r) {
                 if (r.message) {
                   const data = r.message;
+                  frm.set_value("query_generated_by_empid", data.name || emp_id);
                   frm.set_value("query_generated_by_name", data.employee_name);
                   frm.set_value(
                     "query_generated_by_designation",
                     data.designation,
                   );
                   frm.set_value("query_generated_by_branch", data.branch);
+                  frm.set_value("query_generated_by_branch_name", data.branch_name);
+                  frm.set_value("query_generated_by_zone", data.zone);
+                  frm.set_value("query_generated_by_region", data.region);
                   frm.set_value("query_generated_by_mail", data.company_email);
                   frm.save();
                 }
@@ -1995,29 +2007,38 @@ frappe.ui.form.on("My Audits", {
 
     const current_user = frappe.session.user;
 
+    const is_admin =
+      frappe.user.has_role("System Manager") ||
+      current_user === "Administrator";
+    const is_creator = frm.doc.owner === current_user;
+
     const pending_row = (frm.doc.audit_stages || []).find(
       (row) => row.status === "Pending" && row.user_id === current_user,
     );
 
     const is_pending_for_me = !!pending_row;
 
-    // 1. Save Button Logic
-    // if (is_pending_for_me && !is_audit_team) {
-    //   frm.disable_save();
-    // } else if (is_audit_team || frm.doc.status === "Draft") {
-    //   frm.enable_save();
-    // }
-    // 1. Strict Save Button Logic
-    if (!frm.is_new() && frm.doc.status !== "Draft") {
-      frm.disable_save(); // Completely hides the Save button for everyone
+    // 1. Strict Save Button Logic (keep enabled for creator/admin to edit Query Description after submit)
+    if (
+      !frm.is_new() &&
+      frm.doc.status !== "Draft" &&
+      !((is_creator || is_admin) && frm.doc.status !== "Closed")
+    ) {
+      frm.disable_save(); // Hides Save button for all other users
     } else {
-      frm.enable_save(); // Shows it only during New / Draft states
+      frm.enable_save();
     }
 
     // 2. Audit Details Read-Only Logic
+    if (!frm.is_new() && frm.doc.status !== "Draft") {
+      // Only case creator and admin can edit audit_query_box after submit
+      const can_edit_query_box =
+        (is_creator || is_admin) && frm.doc.status !== "Closed";
+      frm.set_df_property("audit_query_box", "read_only", can_edit_query_box ? 0 : 1);
+    }
+
     if (!is_audit_team && frm.doc.status !== "Draft") {
       [
-        "audit_query_box",
         "audit_query_subject_box",
         "emp_branch",
         "risk",
@@ -2238,10 +2259,13 @@ frappe.ui.form.on("My Audits", {
       callback: function (r) {
         if (r.message) {
           const data = r.message;
-          frm.set_value("query_generated_by_empid", emp_id);
+          frm.set_value("query_generated_by_empid", data.name || emp_id);
           frm.set_value("query_generated_by_name", data.employee_name);
           frm.set_value("query_generated_by_designation", data.designation);
           frm.set_value("query_generated_by_branch", data.branch);
+          frm.set_value("query_generated_by_branch_name", data.branch_name);
+          frm.set_value("query_generated_by_zone", data.zone);
+          frm.set_value("query_generated_by_region", data.region);
           frm.set_value("query_generated_by_mail", data.company_email);
         }
       },
@@ -2320,16 +2344,26 @@ frappe.ui.form.on("My Audits", {
   },
 
   check_field_read_only: function (frm) {
+    const is_admin =
+      frappe.user.has_role("System Manager") ||
+      frappe.session.user === "Administrator";
+    const is_creator = frm.doc.owner === frappe.session.user;
+
+    if (!frm.is_new() && frm.doc.status !== "Draft") {
+      const can_edit_query_box =
+        (is_creator || is_admin) && frm.doc.status !== "Closed";
+      frm.set_df_property("audit_query_box", "read_only", can_edit_query_box ? 0 : 1);
+    }
+
     if (
       frappe.user.has_role("Audit Manager") ||
       frappe.user.has_role("Zonal Audit Manager") ||
       frappe.user.has_role("Regional Audit Manager") ||
       frappe.user.has_role("Audit Member")
     ) {
-      // No restriction
+      // No restriction on remaining fields
     } else {
       if (frm.doc.status !== "Draft") {
-        frm.set_df_property("audit_query_box", "read_only", 1);
         frm.set_df_property("audit_query_subject_box", "read_only", 1);
         frm.set_df_property("emp_branch", "read_only", 1);
         frm.set_df_property("query_type", "read_only", 1);
@@ -2914,10 +2948,13 @@ frappe.ui.form.on("My Audits", {
       callback: function (r) {
         if (r.message) {
           const d = r.message;
-          frm.set_value("query_generated_by_empid", auditor_user_emp_id);
+          frm.set_value("query_generated_by_empid", d.name || auditor_user_emp_id);
           frm.set_value("query_generated_by_name", d.employee_name);
           frm.set_value("query_generated_by_designation", d.designation);
           frm.set_value("query_generated_by_branch", d.branch);
+          frm.set_value("query_generated_by_branch_name", d.branch_name);
+          frm.set_value("query_generated_by_zone", d.zone);
+          frm.set_value("query_generated_by_region", d.region);
           frm.set_value("query_generated_by_mail", d.company_email);
         }
       },

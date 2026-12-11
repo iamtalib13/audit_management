@@ -240,17 +240,16 @@ def create_audit(emp_branch, query_type, primary_nature, audit_query_subject_box
 		if not doc.department_alignment:
 			frappe.throw("Departmental & Product Alignment is mandatory.")
 
-		employee = frappe.db.get_value(
-			"Employee",
-			{"user_id": frappe.session.user},
-			["name", "employee_name", "designation", "branch", "company_email"],
-			as_dict=True,
-		)
+		from audit_management.audit_management.doctype.my_audits.my_audits import get_employee_generator_details
+		employee = get_employee_generator_details(user_id=frappe.session.user)
 		if employee:
 			doc.query_generated_by_empid = employee.name
 			doc.query_generated_by_name = employee.employee_name
 			doc.query_generated_by_designation = employee.designation
 			doc.query_generated_by_branch = employee.branch
+			doc.query_generated_by_branch_name = employee.branch_name
+			doc.query_generated_by_zone = employee.zone
+			doc.query_generated_by_region = employee.region
 			doc.query_generated_by_mail = employee.company_email
 
 		doc.insert(ignore_permissions=True)
