@@ -1017,9 +1017,13 @@ def get_audit_settings_allowed_sol_ids(user):
     if not frappe.db.exists("DocType", "Audit Branch Access"):
         return set()
 
+    employee = frappe.db.get_value("Employee", {"user_id": user}, "name")
+    if not employee:
+        return set()
+
     rows = frappe.get_all(
         "Audit Branch Access",
-        filters={"user": user, "parenttype": "Audit Management Settings"},
+        filters={"employee": employee, "parenttype": "Audit Management Settings"},
         fields=["branch", "district", "region", "zone"],
     )
     if not rows:
