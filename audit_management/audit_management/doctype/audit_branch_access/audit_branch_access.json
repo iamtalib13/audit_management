@@ -6,6 +6,7 @@
   "engine": "InnoDB",
   "field_order": [
     "employee",
+    "employee_name",
     "branch",
     "district",
     "region",
@@ -19,6 +20,14 @@
       "label": "Employee",
       "options": "Employee",
       "reqd": 1
+    },
+    {
+      "fetch_from": "employee.employee_name",
+      "fieldname": "employee_name",
+      "fieldtype": "Data",
+      "in_list_view": 1,
+      "label": "Employee Name",
+      "read_only": 1
     },
     {
       "fieldname": "branch",
