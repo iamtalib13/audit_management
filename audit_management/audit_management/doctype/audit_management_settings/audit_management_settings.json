@@ -14,6 +14,8 @@
     "division_permissions_section",
     "division_permissions",
     "all_division_users",
+    "branch_access_section",
+    "branch_access",
     "dgp_settings_sb",
     "enable_dgp_module",
     "dgp_email_template",
@@ -40,6 +42,17 @@
       "fieldtype": "Small Text",
       "label": "All Division Access Users",
       "description": "Comma-separated User IDs or Employee IDs allowed to access and raise audits for all divisions (e.g. 1361@sahayog.com or 1361)."
+    },
+    {
+      "fieldname": "branch_access_section",
+      "fieldtype": "Section Break",
+      "label": "Branch Access"
+    },
+    {
+      "fieldname": "branch_access",
+      "fieldtype": "Table",
+      "label": "Branch Access",
+      "options": "Audit Branch Access"
     },
     {
       "fieldname": "system_settings_sb",
