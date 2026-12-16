@@ -1012,25 +1012,56 @@ REGIONAL_AUDIT_ROLE = "Regional Audit Manager"
 PARTIAL_AUDIT_MANAGER_ROLES = {ZONAL_AUDIT_ROLE, REGIONAL_AUDIT_ROLE}
 
 
+def get_audit_settings_allowed_sol_ids(user):
+    """Fetch allowed Sahayog Branch (SOL ID) names from Audit Management Settings."""
+    if not frappe.db.exists("DocType", "Audit Branch Access"):
+        return set()
+
+    rows = frappe.get_all(
+        "Audit Branch Access",
+        filters={"user": user, "parenttype": "Audit Management Settings"},
+        fields=["branch", "district", "region", "zone"],
+    )
+    if not rows:
+        return set()
+
+    sol_ids = set()
+    for row in rows:
+        if row.branch:
+            sol_ids.add(str(row.branch))
+        elif row.district:
+            branches = frappe.get_all("Sahayog Branch", filters={"district": row.district}, pluck="name")
+            sol_ids.update(str(b) for b in branches)
+        elif row.region:
+            branches = frappe.get_all("Sahayog Branch", filters={"region": row.region}, pluck="name")
+            sol_ids.update(str(b) for b in branches)
+        elif row.zone:
+            branches = frappe.get_all("Sahayog Branch", filters={"zone": row.zone}, pluck="name")
+            sol_ids.update(str(b) for b in branches)
+
+    return sol_ids
+
+
 def get_user_allowed_sol_ids(user):
-    """Fetches allowed Sahayog Branch (SOL ID) names from 'Report Preference' for a user.
+    """Fetches allowed Sahayog Branch (SOL ID) names from 'Report Preference' and 'Audit Management Settings' for a user.
 
     Resolves explicit SOL IDs, plus Sahayog Branches matching Report Preference
     Zones (for Zonal Audit Manager) and Regions (for Regional Audit Manager).
     """
+    settings_sol_ids = get_audit_settings_allowed_sol_ids(user)
     pref_name = frappe.db.get_value("Report Preference", {"user": user, "enabled": 1}, "name")
 
     if not pref_name:
         if frappe.db.exists("Report Preference", user):
             pref_name = user
             if not frappe.db.get_value("Report Preference", pref_name, "enabled"):
-                return []
+                return list(settings_sol_ids)
         else:
-            return []
+            return list(settings_sol_ids)
 
     try:
         doc = frappe.get_doc("Report Preference", pref_name)
-        sol_ids = set()
+        sol_ids = set(settings_sol_ids)
 
         for row in (doc.get("sol_id") or []):
             val = row.get("sol_id") or row.get("sahayog_branch") or row.get("sol_items")
@@ -1174,15 +1205,6 @@ def get_permission_query_conditions(user=None):
 
     # =========================================================
     # =========================================================
-    # AUDIT MEMBER
-    # Only created records
-    # =========================================================
-    if "Audit Member" in roles and not is_audit_manager:
-        return f"""
-            `tabMy Audits`.`owner` = '{user}'
-        """
-
-    # =========================================================
     # SOL ID ACCESS
     # =========================================================
     allowed_sol_ids = get_user_allowed_sol_ids(user)
@@ -1204,6 +1226,19 @@ def get_permission_query_conditions(user=None):
                     WHERE sahayog_branch IN ({sol_ids_sql})
                 )
             )
+        """
+
+    # =========================================================
+    # AUDIT MEMBER
+    # Only created records (+ allowed branches if configured)
+    # =========================================================
+    if "Audit Member" in roles and not is_audit_manager:
+        if allowed_sol_ids:
+            return f"""
+                (`tabMy Audits`.`owner` = '{user}' OR {sol_condition})
+            """
+        return f"""
+            `tabMy Audits`.`owner` = '{user}'
         """
     # =========================================================
     # STAGE ACCESS
