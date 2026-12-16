@@ -6,7 +6,6 @@
   "engine": "InnoDB",
   "field_order": [
     "employee",
-    "user",
     "branch",
     "district",
     "region",
@@ -22,15 +21,6 @@
       "reqd": 1
     },
     {
-      "fetch_from": "employee.user_id",
-      "fieldname": "user",
-      "fieldtype": "Link",
-      "in_list_view": 1,
-      "label": "User",
-      "options": "User",
-      "read_only": 1
-    },
-    {
       "fieldname": "branch",
       "fieldtype": "Link",
       "in_list_view": 1,
@@ -40,23 +30,26 @@
     {
       "fetch_from": "branch.district",
       "fieldname": "district",
-      "fieldtype": "Data",
+      "fieldtype": "Link",
       "in_list_view": 1,
-      "label": "District"
+      "label": "District",
+      "options": "District"
     },
     {
       "fetch_from": "branch.region",
       "fieldname": "region",
-      "fieldtype": "Data",
+      "fieldtype": "Link",
       "in_list_view": 1,
-      "label": "Region"
+      "label": "Region",
+      "options": "Region"
     },
     {
       "fetch_from": "branch.zone",
       "fieldname": "zone",
-      "fieldtype": "Data",
+      "fieldtype": "Link",
       "in_list_view": 1,
-      "label": "Zone"
+      "label": "Zone",
+      "options": "Zone"
     }
   ],
   "index_web_pages_for_search": 1,
