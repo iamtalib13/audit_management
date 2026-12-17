@@ -338,6 +338,11 @@ def get_dashboard_stats(pending_start=0, recent_start=0, status=None, risk=None,
             "pending_list": pending_for_me_list,
             "recent_list": recent_list,
             "has_more_pending": has_more_pending,
+            "my_stage_stats": {
+                "pending": pending_for_me_count,
+                "responded": responded_by_me_count,
+                "not_responded": not_responded_count_me,
+            },
             "has_more_recent": has_more_recent,
             "success": True
         }
