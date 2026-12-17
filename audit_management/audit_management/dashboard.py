@@ -59,14 +59,29 @@ def get_dashboard_stats(pending_start=0, recent_start=0, status=None, risk=None,
         base_filters = {}
         if is_admin or is_all_division_user: pass
         elif is_manager:
-            if allowed_divisions: base_filters["emp_division"] = ["in", allowed_divisions]
-            else: base_filters["emp_division"] = "None"
+            from audit_management.audit_management.doctype.my_audits.my_audits import (
+                get_audit_settings_allowed_sol_ids,
+            )
+            if get_audit_settings_allowed_sol_ids(user):
+                allowed_names = frappe.get_list("My Audits", pluck="name")
+                base_filters["name"] = ["in", allowed_names or ["None"]]
+            elif allowed_divisions:
+                base_filters["emp_division"] = ["in", allowed_divisions]
+            else:
+                base_filters["emp_division"] = "None"
         elif is_partial_manager:
             from audit_management.audit_management.doctype.my_audits.my_audits import get_user_allowed_audit_levels
             allowed_levels = get_user_allowed_audit_levels(user)
             base_filters["emp_branch"] = ["in", allowed_levels or ["None"]]
         elif is_member:
-            base_filters["owner"] = user
+            from audit_management.audit_management.doctype.my_audits.my_audits import (
+                get_audit_settings_allowed_sol_ids,
+            )
+            if get_audit_settings_allowed_sol_ids(user):
+                allowed_names = frappe.get_list("My Audits", pluck="name")
+                base_filters["name"] = ["in", allowed_names or ["None"]]
+            else:
+                base_filters["owner"] = user
         else:
             if allowed_divisions: base_filters["emp_division"] = ["in", allowed_divisions]
             else: base_filters["emp_division"] = "None"
@@ -323,6 +338,11 @@ def get_dashboard_stats(pending_start=0, recent_start=0, status=None, risk=None,
             "pending_list": pending_for_me_list,
             "recent_list": recent_list,
             "has_more_pending": has_more_pending,
+            "my_stage_stats": {
+                "pending": pending_for_me_count,
+                "responded": responded_by_me_count,
+                "not_responded": not_responded_count_me,
+            },
             "has_more_recent": has_more_recent,
             "success": True
         }
