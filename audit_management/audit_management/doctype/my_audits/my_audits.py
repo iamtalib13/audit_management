@@ -1118,11 +1118,29 @@ def has_permission(doc, ptype, user=None):
         user = frappe.session.user
 
     roles = frappe.get_roles(user)
-    is_audit_manager = "Audit Manager" in roles or "Administrator" in roles or "System Manager" in roles
-    
-    # 1. Audit Manager / Admin can ALWAYS see and edit
-    if is_audit_manager:
+    is_admin = "Administrator" in roles or "System Manager" in roles
+    is_audit_manager = "Audit Manager" in roles
+
+    # 1. Admin can ALWAYS see and edit
+    if is_admin:
         return True
+
+    # Audit Manager: restricted if mapped in Audit Branch Access, otherwise full access
+    if is_audit_manager:
+        settings_sol_ids = get_audit_settings_allowed_sol_ids(user)
+        if not settings_sol_ids:
+            return True
+        if isinstance(doc, str):
+            return True
+        if doc.owner == user:
+            return True
+        for row in (doc.get("audit_stages") or []):
+            if row.user_id == user or row.email == user:
+                return True
+        if doc.get("emp_branch"):
+            branch_sol_id = frappe.db.get_value("Audit Level", doc.emp_branch, "sahayog_branch")
+            return bool(branch_sol_id and str(branch_sol_id) in settings_sol_ids)
+        return False
 
     # Handle DocType level permission check (when doc is a string)
     if isinstance(doc, str):
@@ -1190,13 +1208,38 @@ def get_permission_query_conditions(user=None):
         user = frappe.session.user
 
     roles = frappe.get_roles(user)
-    is_audit_manager = "Audit Manager" in roles or "Administrator" in roles or "System Manager" in roles
+    is_admin = "Administrator" in roles or "System Manager" in roles
+    is_audit_manager = "Audit Manager" in roles
 
     # =========================================================
     # ADMIN BYPASS
     # =========================================================
-    if is_audit_manager:
+    if is_admin:
         return ""
+
+    if is_audit_manager:
+        settings_sol_ids = get_audit_settings_allowed_sol_ids(user)
+        if not settings_sol_ids:
+            return ""
+        sol_ids_sql = ", ".join([frappe.db.escape(str(s)) for s in settings_sol_ids])
+        user_esc = frappe.db.escape(user)
+        return f"""
+            (
+                `tabMy Audits`.`owner` = {user_esc}
+                OR
+                `tabMy Audits`.`emp_branch` IN (
+                    SELECT name
+                    FROM `tabAudit Level`
+                    WHERE sahayog_branch IN ({sol_ids_sql})
+                )
+                OR
+                EXISTS (
+                    SELECT 1 FROM `tabAudit Items` ai
+                    WHERE ai.parent = `tabMy Audits`.name
+                    AND (ai.user_id = {user_esc} OR ai.email = {user_esc})
+                )
+            )
+        """
 
     # =========================================================
     # DIVISION ACCESS
