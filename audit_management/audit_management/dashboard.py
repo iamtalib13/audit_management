@@ -59,8 +59,17 @@ def get_dashboard_stats(pending_start=0, recent_start=0, status=None, risk=None,
         base_filters = {}
         if is_admin or is_all_division_user: pass
         elif is_manager:
-            if allowed_divisions: base_filters["emp_division"] = ["in", allowed_divisions]
-            else: base_filters["emp_division"] = "None"
+            from audit_management.audit_management.doctype.my_audits.my_audits import (
+                get_audit_settings_allowed_sol_ids,
+                get_user_allowed_audit_levels,
+            )
+            if get_audit_settings_allowed_sol_ids(user):
+                allowed_levels = get_user_allowed_audit_levels(user)
+                base_filters["emp_branch"] = ["in", allowed_levels or ["None"]]
+            elif allowed_divisions:
+                base_filters["emp_division"] = ["in", allowed_divisions]
+            else:
+                base_filters["emp_division"] = "None"
         elif is_partial_manager:
             from audit_management.audit_management.doctype.my_audits.my_audits import get_user_allowed_audit_levels
             allowed_levels = get_user_allowed_audit_levels(user)
