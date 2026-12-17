@@ -61,11 +61,10 @@ def get_dashboard_stats(pending_start=0, recent_start=0, status=None, risk=None,
         elif is_manager:
             from audit_management.audit_management.doctype.my_audits.my_audits import (
                 get_audit_settings_allowed_sol_ids,
-                get_user_allowed_audit_levels,
             )
             if get_audit_settings_allowed_sol_ids(user):
-                allowed_levels = get_user_allowed_audit_levels(user)
-                base_filters["emp_branch"] = ["in", allowed_levels or ["None"]]
+                allowed_names = frappe.get_list("My Audits", pluck="name")
+                base_filters["name"] = ["in", allowed_names or ["None"]]
             elif allowed_divisions:
                 base_filters["emp_division"] = ["in", allowed_divisions]
             else:
@@ -75,7 +74,14 @@ def get_dashboard_stats(pending_start=0, recent_start=0, status=None, risk=None,
             allowed_levels = get_user_allowed_audit_levels(user)
             base_filters["emp_branch"] = ["in", allowed_levels or ["None"]]
         elif is_member:
-            base_filters["owner"] = user
+            from audit_management.audit_management.doctype.my_audits.my_audits import (
+                get_audit_settings_allowed_sol_ids,
+            )
+            if get_audit_settings_allowed_sol_ids(user):
+                allowed_names = frappe.get_list("My Audits", pluck="name")
+                base_filters["name"] = ["in", allowed_names or ["None"]]
+            else:
+                base_filters["owner"] = user
         else:
             if allowed_divisions: base_filters["emp_division"] = ["in", allowed_divisions]
             else: base_filters["emp_division"] = "None"
