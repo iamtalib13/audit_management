@@ -149,9 +149,9 @@ def get_data(filters):
         row["date_formatted"] = formatdate(row.creation, "dd-mm-yyyy")
         row["closing_date_formatted"] = (formatdate(row.closing_date, "dd-mm-yyyy")
         if row.closing_date else "")
-    row["sol_id"] = sol_map.get(row.emp_branch, "")
+        row["sol_id"] = sol_map.get(row.emp_branch, "")
 
-    if row.name in items_map:
-        row.update(items_map[row.name])
+        if row.name in items_map:
+            row.update(items_map[row.name])
 
     return result
