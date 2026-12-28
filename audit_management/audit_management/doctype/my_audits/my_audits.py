@@ -1053,6 +1053,10 @@ def get_user_allowed_sol_ids(user):
     Zones (for Zonal Audit Manager) and Regions (for Regional Audit Manager).
     """
     settings_sol_ids = get_audit_settings_allowed_sol_ids(user)
+    roles = set(frappe.get_roles(user))
+    if not (roles & {ZONAL_AUDIT_ROLE, REGIONAL_AUDIT_ROLE}):
+        return list(settings_sol_ids)
+
     pref_name = frappe.db.get_value("Report Preference", {"user": user, "enabled": 1}, "name")
 
     if not pref_name:
